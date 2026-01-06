@@ -21,12 +21,12 @@ from aiorefoss.rpc_device import RpcDevice
 import voluptuous as vol
 
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
-from homeassistant.const import CONF_HOST, CONF_MAC, CONF_PASSWORD, CONF_USERNAME
-from homeassistant.core import HomeAssistant
+from homeassistant.const import CONF_HOST, CONF_MAC, CONF_PASSWORD, CONF_USERNAME, CONF_SCAN_INTERVAL
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
-from .const import DOMAIN, LOGGER
+from .const import DOMAIN, LOGGER, REFOSS_CHECK_INTERVAL
 from .coordinator import async_reconnect_soon
 
 INTERNAL_WIFI_AP_IP = "10.10.10.1"
@@ -308,3 +308,39 @@ class RefossConfigFlow(ConfigFlow, domain=DOMAIN):
     async def _async_get_info(self, host: str) -> dict[str, Any]:
         """Get info from refoss device."""
         return await get_info(async_get_clientsession(self.hass), host)
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(
+        config_entry: ConfigEntry
+    ) -> RefossOptionsFlowHandler:
+        """Get the options flow for this handler"""
+        return RefossOptionsFlowHandler(config_entry)
+
+class RefossOptionsFlowHandler(OptionsFlow):
+    """Handle Refoss options."""
+
+    def __init__(self, config_entry: ConfigEntry) -> None:
+        """Initialize options flow."""
+        self.config_entry = config_entry
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Manage the options."""
+        if user_input is not None:
+            return self.async_create_entry(title="", data=user_input)
+
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(
+                        CONF_SCAN_INTERVAL,
+                        default=self.config_entry.options.get(
+                            CONF_SCAN_INTERVAL, REFOSS_CHECK_INTERVAL
+                        ),
+                    ): vol.All(vol.Coerce(int), vol.Range(min=1)),
+                }
+            ),
+        )

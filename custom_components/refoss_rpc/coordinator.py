@@ -21,6 +21,7 @@ from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import (
     ATTR_DEVICE_ID,
     CONF_HOST,
+    CONF_SCAN_INTERVAL,
     EVENT_HOMEASSISTANT_STOP,
     Platform,
 )
@@ -183,7 +184,8 @@ class RefossCoordinator(RefossCoordinatorBase):
     ) -> None:
         """Initialize the Refoss coordinator."""
         self.entry = entry
-        super().__init__(hass, entry, device, REFOSS_CHECK_INTERVAL)
+        update_interval = entry.options.get(CONF_SCAN_INTERVAL, REFOSS_CHECK_INTERVAL)
+        super().__init__(hass, entry, device, update_interval)
 
         self.connected = False
         self._connection_lock = asyncio.Lock()
